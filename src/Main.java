@@ -1,3 +1,10 @@
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Predicate;
+
 public class Main {
     public static void main(String[] args) {
         try {
@@ -10,14 +17,71 @@ public class Main {
 
     private static void run(Options options) throws Exception {
         if (options.flag("help")) {
-            System.out.println("Main --package ID --repository URL [--direct | --show-config]");
-        } else if (options.flag("show-config")) {
-            options.print();
-        } else {
-            NugetRepository repository = new NugetRepository(options.repository());
-            Version version = repository.rootVersion(options.packageId(), options.value("version", ""));
-            var manifest = repository.manifest(options.packageId(), version);
-            manifest.dependencies().forEach(dep -> System.out.println(dep.id() + " " + dep.range()));
+            System.out.println("Main --package ID --repository PATH_OR_URL [--test] [--show-config|--direct|--graph]");
+            return;
         }
+        if (options.flag("show-config")) {
+            options.print();
+            return;
+        }
+        Source input = load(options);
+        if (options.flag("direct")) {
+            printDirect(options, input);
+            return;
+        }
+        var graph = Graph.build(input.root(), input.dependencies(), included(options.filter()));
+        printGraph(graph);
     }
+
+    private static Source load(Options options) throws Exception {
+        if (options.test()) {
+            Map<PackageNode, List<PackageNode>> all = TestRepository.read(Path.of(options.repository()));
+            PackageNode root = new PackageNode(options.packageId());
+            if (!all.containsKey(root)) {
+                throw new IllegalArgumentException("Пакет не найден: " + root.id());
+            }
+            return new Source(root, all::get);
+        }
+        NugetRepository repository = new NugetRepository(options.repository());
+        String id = options.packageId().toLowerCase(Locale.ROOT);
+        Version version = repository.rootVersion(id, options.value("version", ""));
+        return new Source(new PackageNode(id, version.text()), node -> readNugetChildren(repository, node, options));
+    }
+
+    private static List<PackageNode> readNugetChildren(
+            NugetRepository repository, PackageNode node, Options options) throws Exception {
+        var manifest = repository.manifest(node.id(), Version.parse(node.version()));
+        List<PackageNode> nodes = new ArrayList<>();
+        for (Nuspec.Dependency dependency : manifest.dependencies()) {
+            if (options.flag("direct")) {
+                nodes.add(new PackageNode(dependency.id(), dependency.range()));
+            } else if (included(options.filter()).test(new PackageNode(dependency.id()))) {
+                Version selected = VersionRange.parse(dependency.range())
+                        .select(repository.versions(dependency.id()), dependency.id() + " " + dependency.range());
+                nodes.add(new PackageNode(dependency.id().toLowerCase(Locale.ROOT), selected.text()));
+            }
+        }
+        return nodes;
+    }
+
+    private static Predicate<PackageNode> included(String filter) {
+        return node -> filter.isEmpty() || !node.id().contains(filter);
+    }
+
+    private static void printDirect(Options options, Source source) throws Exception {
+        System.out.println("Прямые зависимости " + source.root().label());
+        source.dependencies().of(source.root()).stream().filter(included(options.filter()))
+                .forEach(node -> System.out.println(node.label()));
+    }
+
+    private static void printGraph(Map<PackageNode, List<PackageNode>> graph) {
+        graph.forEach((node, dependencies) -> {
+            List<String> children = dependencies.stream().map(PackageNode::label).toList();
+            System.out.println(node.label() + ": " + String.join(", ", children));
+        });
+        Graph.cycles(graph).forEach(edge ->
+                System.out.println("Ребро цикла: " + edge.from().label() + " -> " + edge.to().label()));
+    }
+
+    private record Source(PackageNode root, Graph.Dependencies dependencies) { }
 }
