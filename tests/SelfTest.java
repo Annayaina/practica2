@@ -1,0 +1,117 @@
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+class SelfTest {
+    private static final Path FIXTURES = Path.of("tests/nuget");
+    private static final List<String> PACKAGES = List.of("App", "Text", "IO", "Core");
+
+    public static void main(String[] args) throws Exception {
+        testCli();
+        testGraph();
+        testVersionRanges();
+        if (List.of(args).contains("--http")) {
+            testNuget();
+        }
+        System.out.println("SelfTest OK");
+    }
+
+    private static void testCli() {
+        String[] valid = {"--package", "A", "--repository", "tests/graph.txt", "--test", "--ascii", "--filter=C"};
+        Options options = Options.parse(valid);
+        require(options.test() && options.ascii() && options.filter().equals("C"), "options");
+        rejects("--package=lower", "--repository=tests/graph.txt", "--test");
+        rejects("--package=A", "--repository=tests/missing.txt", "--test");
+        rejects("--package=A", "--repository=tests/graph.txt", "--test=wrong");
+        rejects("--package=A", "--repository=tests/graph.txt", "--test", "--ascii=wrong");
+        rejects("--package=A", "--repository=tests/graph.txt", "--test", "--filter");
+    }
+
+    private static void rejects(String... args) {
+        try {
+            Options.parse(args);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        throw new AssertionError("Invalid configuration accepted");
+    }
+
+    private static void testGraph() throws Exception {
+        var all = TestRepository.read(Path.of("tests/graph.txt"));
+        PackageNode a = new PackageNode("A");
+        PackageNode c = new PackageNode("C");
+        PackageNode d = new PackageNode("D");
+        var reachable = Graph.build(a, all::get, node -> true);
+        require(reachable.size() == 4, "DFS reachability");
+        require(Graph.cycles(reachable).equals(List.of(new Graph.Edge(d, a))), "cycle");
+        var ascii = AsciiTree.lines(reachable, a);
+        require(ascii.contains("|       \\-- A [cycle]"), "ASCII cycle");
+        require(ascii.contains("    \\-- D [seen]"), "ASCII shared node");
+        var filtered = Graph.build(a, all::get, node -> !node.equals(c));
+        require(!filtered.containsKey(c), "filter");
+        require(Set.copyOf(Graph.dependents(all, "D", node -> true)).equals(Set.of(a, c, new PackageNode("B"))),
+                "reverse dependencies");
+        require(Graph.dependents(all, "E", node -> true).isEmpty(), "isolated package");
+        require(Visualization.plantUml(Map.of("A", List.of("A"))).contains("p1 --> p1"), "PlantUML");
+    }
+
+    private static void testVersionRanges() {
+        var versions = List.of("1.1.0", "1.2.5", "1.2.2", "2.0.0", "2.0.1-beta").stream()
+                .map(Version::parse).toList();
+        require(VersionRange.parse("[1.2,2.0)").select(versions, "demo").text().equals("1.2.2"), "interval");
+        require(VersionRange.parse("1.2.*").select(versions, "demo").text().equals("1.2.5"), "floating");
+        require(VersionRange.parse("*").select(versions, "demo").text().equals("2.0.0"), "stable");
+    }
+
+    private static void testNuget() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        server.createContext("/v3/index.json", exchange -> write(exchange, """
+                {"resources":[{"@type":"PackageBaseAddress/3.0.0","@id":"%s/flat/"}]}
+                """.formatted(base)));
+        for (String name : PACKAGES) {
+            String id = "practice27." + name.toLowerCase(Locale.ROOT);
+            server.createContext("/flat/" + id + "/index.json", exchange -> write(exchange, """
+                    {"versions":["1.0.0"]}
+                    """));
+            String path = "/flat/" + id + "/1.0.0/" + id + ".nuspec";
+            String manifest = Files.readString(FIXTURES.resolve("Practice27." + name + ".nuspec"));
+            server.createContext(path, exchange -> write(exchange, manifest));
+        }
+        server.start();
+        try {
+            String[] roots = {"App", "Text", "IO"};
+            for (String root : roots) {
+                Main.main(new String[] {"--package", "Practice27." + root, "--repository", base + "/v3/index.json",
+                        "--ascii", "--no-window", "--output", "build/demo/" + root + ".png"});
+                require(Files.size(Path.of("build/demo/" + root + ".png")) > 0, "PNG " + root);
+                require(Files.readString(Path.of("build/demo/" + root + ".puml")).endsWith("@enduml\n"),
+                        "PlantUML " + root);
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static void write(HttpExchange exchange, String content) throws IOException {
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        exchange.sendResponseHeaders(200, bytes.length);
+        try (var output = exchange.getResponseBody()) {
+            output.write(bytes);
+        }
+    }
+
+    private static void require(boolean condition, String label) {
+        if (!condition) {
+            throw new AssertionError(label);
+        }
+    }
+}

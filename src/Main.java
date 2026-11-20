@@ -98,7 +98,7 @@ public class Main {
 
     private static Predicate<PackageNode> included(String filter) {
         String normalized = filter.toLowerCase(Locale.ROOT);
-        return node -> !node.id().toLowerCase(Locale.ROOT).contains(normalized) || normalized.isEmpty();
+        return node -> normalized.isEmpty() || !node.id().toLowerCase(Locale.ROOT).contains(normalized);
     }
 
     private static void printDirect(Options options, Source source) throws Exception {

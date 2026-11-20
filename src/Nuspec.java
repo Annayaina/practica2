@@ -37,13 +37,17 @@ final class Nuspec {
 
     private static List<Dependency> selectDependencies(Element container) {
         List<Element> selected = children(container, "dependency");
+        List<Element> groups = children(container, "group");
         int best = -1;
-        for (Element group : children(container, "group")) {
+        for (Element group : groups) {
             int score = compatibilityScore(group.getAttribute("targetFramework"));
             if (score > best) {
                 selected = children(group, "dependency");
                 best = score;
             }
+        }
+        if (best < 0 && !groups.isEmpty() && selected.isEmpty()) {
+            throw new IllegalArgumentException("В nuspec отсутствует группа зависимостей для .NET 8");
         }
         return selected.stream().map(Nuspec::dependency).toList();
     }
@@ -56,7 +60,7 @@ final class Nuspec {
 
     private static int compatibilityScore(String input) {
         String normalized = input.strip().toLowerCase(Locale.ROOT)
-                .replace(",version=v", "").replaceFirst("^\\.", "").replaceFirst("^netframework", "framework");
+                .replace(",version=v", "").replaceFirst("^\\.", "");
         if (normalized.isEmpty()) {
             return 0;
         }
@@ -67,10 +71,17 @@ final class Nuspec {
         int version = Integer.parseInt(match.group(2)) * 100 + Integer.parseInt(match.group(3));
         return switch (match.group(1)) {
             case "net" -> version >= NET_5 && version <= NET_8 ? 3_000 + version : -1;
-            case "netcoreapp" -> version <= CORE_3_1 ? 2_000 + version : -1;
+            case "netcoreapp" -> coreScore(version);
             case "netstandard" -> version <= STANDARD_2_1 ? 1_000 + version : -1;
             default -> -1;
         };
+    }
+
+    private static int coreScore(int version) {
+        if (version >= NET_5) {
+            return version <= NET_8 ? 3_000 + version : -1;
+        }
+        return version <= CORE_3_1 ? 2_000 + version : -1;
     }
 
     private static Element needed(Element parent, String name) {

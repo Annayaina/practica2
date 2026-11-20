@@ -3,6 +3,7 @@ setlocal
 pushd "%~dp0" || exit /b 1
 if not exist build mkdir build
 set "jdk="
+for %%F in (javac.exe) do set "jdk=%%~dp$PATH:F"
 if defined JAVA_HOME set "jdk=%JAVA_HOME%\bin\"
 (for %%F in (src\*.java) do @echo src/%%~nxF) > build\sources.txt
 "%jdk%javac.exe" --release 21 -encoding UTF-8 -d build @build/sources.txt

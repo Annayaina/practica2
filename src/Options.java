@@ -93,7 +93,8 @@ record Options(String packageId, String repository, boolean test, boolean ascii,
         } catch (IllegalArgumentException e) {
             throw error("repository", "нужен HTTP(S) URL индекса NuGet V3");
         }
-        if (uri.getHost() == null || !Set.of("http", "https").contains(uri.getScheme().toLowerCase(Locale.ROOT))
+        String scheme = uri.getScheme();
+        if (uri.getHost() == null || scheme == null || !Set.of("http", "https").contains(scheme.toLowerCase(Locale.ROOT))
                 || uri.getUserInfo() != null || uri.getFragment() != null) {
             throw error("repository", "нужен HTTP(S) URL индекса NuGet V3");
         }

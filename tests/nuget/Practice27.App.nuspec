@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+    <metadata>
+        <id>Practice27.App</id>
+        <version>1.0.0</version>
+        <authors>Variant27</authors>
+        <description>Local fixture for the NuGet dependency graph exercise.</description>
+        <dependencies>
+            <group targetFramework=".NETStandard2.0">
+                <dependency id="Practice27.Text" version="[1.0.0]" />
+                <dependency id="Practice27.IO" version="[1.0.0]" />
+            </group>
+        </dependencies>
+    </metadata>
+</package>
