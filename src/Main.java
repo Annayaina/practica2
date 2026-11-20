@@ -24,7 +24,11 @@ public class Main {
             options.print();
             return;
         }
-        Source input = load(options);
+        if (options.flag("reverse")) {
+            reverse(options);
+            return;
+        }
+        Source input = load(options, options.packageId());
         if (options.flag("direct")) {
             printDirect(options, input);
             return;
@@ -33,7 +37,29 @@ public class Main {
         printGraph(graph);
     }
 
-    private static Source load(Options options) throws Exception {
+    private static void reverse(Options options) throws Exception {
+        Predicate<PackageNode> include = included(options.filter());
+        Map<PackageNode, List<PackageNode>> graph;
+        if (options.test()) {
+            graph = TestRepository.read(Path.of(options.repository()));
+        } else {
+            String root = options.value("root", "");
+            Options.validateId("root", root, false);
+            Source source = load(options, root);
+            graph = Graph.build(source.root(), source.dependencies(), include);
+        }
+        if (graph.keySet().stream().noneMatch(node -> node.id().equalsIgnoreCase(options.packageId()))) {
+            throw new IllegalArgumentException("Пакет отсутствует в области поиска: " + options.packageId());
+        }
+        List<PackageNode> result = Graph.dependents(graph, options.packageId(), include);
+        System.out.println("Обратные зависимости " + options.packageId());
+        if (result.isEmpty()) {
+            System.out.println("Зависимые пакеты отсутствуют.");
+        }
+        result.forEach(node -> System.out.println(node.label()));
+    }
+
+    private static Source load(Options options, String packageId) throws Exception {
         if (options.test()) {
             Map<PackageNode, List<PackageNode>> all = TestRepository.read(Path.of(options.repository()));
             PackageNode root = new PackageNode(options.packageId());
@@ -43,7 +69,7 @@ public class Main {
             return new Source(root, all::get);
         }
         NugetRepository repository = new NugetRepository(options.repository());
-        String id = options.packageId().toLowerCase(Locale.ROOT);
+        String id = packageId.toLowerCase(Locale.ROOT);
         Version version = repository.rootVersion(id, options.value("version", ""));
         return new Source(new PackageNode(id, version.text()), node -> readNugetChildren(repository, node, options));
     }
@@ -65,7 +91,8 @@ public class Main {
     }
 
     private static Predicate<PackageNode> included(String filter) {
-        return node -> filter.isEmpty() || !node.id().contains(filter);
+        String normalized = filter.toLowerCase(Locale.ROOT);
+        return node -> !node.id().toLowerCase(Locale.ROOT).contains(normalized) || normalized.isEmpty();
     }
 
     private static void printDirect(Options options, Source source) throws Exception {

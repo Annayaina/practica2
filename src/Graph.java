@@ -4,6 +4,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,6 +39,22 @@ final class Graph {
             }
         }
         return result;
+    }
+
+    /** Reverses every edge and runs the same DFS from each matching package version. */
+    static List<PackageNode> dependents(Map<PackageNode, List<PackageNode>> graph,
+            String id, Predicate<PackageNode> include) throws Exception {
+        Map<PackageNode, List<PackageNode>> reversed = new LinkedHashMap<>();
+        graph.keySet().forEach(node -> reversed.put(node, new ArrayList<>()));
+        graph.forEach((parent, children) -> children.forEach(child -> reversed.get(child).add(parent)));
+        Set<PackageNode> result = new LinkedHashSet<>();
+        for (PackageNode target : reversed.keySet()) {
+            if (target.id().equalsIgnoreCase(id)) {
+                result.addAll(build(target, reversed::get, include).keySet());
+            }
+        }
+        result.removeIf(node -> node.id().equalsIgnoreCase(id));
+        return List.copyOf(result);
     }
 
     /** Finds DFS back edges, including self-loops, without recursion. */
