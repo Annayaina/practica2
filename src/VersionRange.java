@@ -13,6 +13,10 @@ record VersionRange(Version lower, boolean includeLower, Version upper, boolean 
         if (!value.startsWith("[") && !value.startsWith("(")) {
             return new VersionRange(Version.parse(value), true, null, false, null);
         }
+        return bounded(value);
+    }
+
+    private static VersionRange bounded(String value) {
         if (!value.endsWith("]") && !value.endsWith(")")) {
             throw new IllegalArgumentException("Некорректный диапазон: " + value);
         }
@@ -45,9 +49,15 @@ record VersionRange(Version lower, boolean includeLower, Version upper, boolean 
         if (floating != null) {
             return version.text().startsWith(floating);
         }
-        int low = lower == null ? 1 : version.compareTo(lower);
-        int high = upper == null ? -1 : version.compareTo(upper);
-        return (low > 0 || (includeLower && low == 0)) && (high < 0 || (includeUpper && high == 0));
+        return respects(version, lower, includeLower, true) && respects(version, upper, includeUpper, false);
+    }
+
+    private static boolean respects(Version version, Version bound, boolean inclusive, boolean lower) {
+        if (bound == null) {
+            return true;
+        }
+        int comparison = lower ? version.compareTo(bound) : bound.compareTo(version);
+        return comparison > 0 || (inclusive && comparison == 0);
     }
 
     private boolean allowsPrerelease() {

@@ -82,9 +82,7 @@ record Options(String packageId, String repository, boolean test, boolean ascii,
 
     private static void validateRepository(String value, boolean test) {
         if (test) {
-            if (value.isBlank() || !Files.isRegularFile(Path.of(value)) || !Files.isReadable(Path.of(value))) {
-                throw error("repository", "тестовый файл не найден или недоступен");
-            }
+            validateTestFile(value);
             return;
         }
         URI uri;
@@ -94,10 +92,23 @@ record Options(String packageId, String repository, boolean test, boolean ascii,
             throw error("repository", "нужен HTTP(S) URL индекса NuGet V3");
         }
         String scheme = uri.getScheme();
-        if (uri.getHost() == null || scheme == null || !Set.of("http", "https").contains(scheme.toLowerCase(Locale.ROOT))
+        if (uri.getHost() == null || scheme == null
+                || !Set.of("http", "https").contains(scheme.toLowerCase(Locale.ROOT))
                 || uri.getUserInfo() != null || uri.getFragment() != null) {
             throw error("repository", "нужен HTTP(S) URL индекса NuGet V3");
         }
+    }
+
+    private static void validateTestFile(String value) {
+        try {
+            Path path = Path.of(value);
+            if (!value.isBlank() && Files.isRegularFile(path) && Files.isReadable(path)) {
+                return;
+            }
+        } catch (java.nio.file.InvalidPathException e) {
+            throw error("repository", "некорректный путь к тестовому файлу");
+        }
+        throw error("repository", "тестовый файл не найден или недоступен");
     }
 
     boolean flag(String name) {
