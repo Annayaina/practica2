@@ -15,7 +15,7 @@ public class Main {
         }
     }
 
-    private static void run(Options options) throws Exception {
+    static void run(Options options) throws Exception {
         if (options.flag("help")) {
             System.out.println("Main --package ID --repository PATH_OR_URL [--test] [--filter TEXT]");
             System.out.println("[--show-config | --direct | --graph | --reverse] [--ascii] [--no-window]");

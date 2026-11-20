@@ -19,12 +19,12 @@ class SelfTest {
         testGraph();
         testVersionRanges();
         if (List.of(args).contains("--http")) {
-            testNuget();
+            testNuget(Path.of("build/demo"));
         }
         System.out.println("SelfTest OK");
     }
 
-    private static void testCli() {
+    static void testCli() {
         String[] valid = {"--package", "A", "--repository", "tests/graph.txt", "--test", "--ascii", "--filter=C"};
         Options options = Options.parse(valid);
         require(options.test() && options.ascii() && options.filter().equals("C"), "options");
@@ -44,7 +44,7 @@ class SelfTest {
         throw new AssertionError("Invalid configuration accepted");
     }
 
-    private static void testGraph() throws Exception {
+    static void testGraph() throws Exception {
         var all = TestRepository.read(Path.of("tests/graph.txt"));
         PackageNode a = new PackageNode("A");
         PackageNode c = new PackageNode("C");
@@ -63,7 +63,7 @@ class SelfTest {
         require(Visualization.plantUml(Map.of("A", List.of("A"))).contains("p1 --> p1"), "PlantUML");
     }
 
-    private static void testVersionRanges() {
+    static void testVersionRanges() {
         var versions = List.of("1.1.0", "1.2.5", "1.2.2", "2.0.0", "2.0.1-beta").stream()
                 .map(Version::parse).toList();
         require(VersionRange.parse("[1.2,2.0)").select(versions, "demo").text().equals("1.2.2"), "interval");
@@ -71,7 +71,7 @@ class SelfTest {
         require(VersionRange.parse("*").select(versions, "demo").text().equals("2.0.0"), "stable");
     }
 
-    private static void testNuget() throws Exception {
+    static void testNuget(Path outputDir) throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         server.createContext("/v3/index.json", exchange -> write(exchange, """
@@ -90,10 +90,12 @@ class SelfTest {
         try {
             String[] roots = {"App", "Text", "IO"};
             for (String root : roots) {
-                Main.main(new String[] {"--package", "Practice27." + root, "--repository", base + "/v3/index.json",
-                        "--ascii", "--no-window", "--output", "build/demo/" + root + ".png"});
-                require(Files.size(Path.of("build/demo/" + root + ".png")) > 0, "PNG " + root);
-                require(Files.readString(Path.of("build/demo/" + root + ".puml")).endsWith("@enduml\n"),
+                Path output = outputDir.resolve(root + ".png");
+                Main.run(Options.parse(new String[] {"--package", "Practice27." + root,
+                        "--repository", base + "/v3/index.json", "--ascii", "--no-window",
+                        "--output", output.toString()}));
+                require(Files.size(output) > 0, "PNG " + root);
+                require(Files.readString(outputDir.resolve(root + ".puml")).endsWith("@enduml\n"),
                         "PlantUML " + root);
             }
         } finally {
