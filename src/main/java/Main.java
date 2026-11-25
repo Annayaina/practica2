@@ -1,3 +1,8 @@
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Predicate;
+
 public class Main {
     public static void main(String[] args) {
         try {
@@ -17,7 +22,39 @@ public class Main {
             options.print();
             return;
         }
-        System.out.println("Базовый прототип запущен. Параметры:");
-        options.print();
+
+        Source input = load(options, options.packageId());
+        if (options.flag("direct")) {
+            printDirect(options, input);
+            return;
+        }
+        System.out.println("Получение данных завершено.");
     }
+
+    private static Source load(Options options, String packageId) throws Exception {
+        NugetRepository repository = new NugetRepository(options.repository());
+        String id = packageId.toLowerCase(Locale.ROOT);
+        Version version = repository.rootVersion(id, options.value("version", ""));
+        return new Source(new PackageNode(id, version.text()), node -> readNugetChildren(repository, node, options));
+    }
+
+    private static List<PackageNode> readNugetChildren(
+            NugetRepository repository, PackageNode node, Options options) throws Exception {
+        var manifest = repository.manifest(node.id(), Version.parse(node.version()));
+        List<PackageNode> nodes = new ArrayList<>();
+        for (Nuspec.Dependency dependency : manifest.dependencies()) {
+            if (options.flag("direct")) {
+                nodes.add(new PackageNode(dependency.id(), dependency.range()));
+            }
+        }
+        return nodes;
+    }
+
+    private static void printDirect(Options options, Source source) throws Exception {
+        System.out.println("Прямые зависимости " + source.root().label());
+        source.dependencies().of(source.root())
+                .forEach(node -> System.out.println(node.label()));
+    }
+
+    private record Source(PackageNode root, Graph.Dependencies dependencies) { }
 }
