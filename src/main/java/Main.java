@@ -18,7 +18,8 @@ public class Main {
     static void run(Options options) throws Exception {
         if (options.flag("help")) {
             System.out.println("Main --package ID --repository PATH_OR_URL [--test] [--filter TEXT]");
-            System.out.println("[--show-config | --direct | --graph | --reverse]");
+            System.out.println("[--show-config | --direct | --graph | --reverse] [--ascii] [--no-window]");
+            System.out.println("[--version VERSION] [--root ID] [--output FILE.png]");
             return;
         }
         if (options.flag("show-config")) {
@@ -29,7 +30,6 @@ public class Main {
             reverse(options);
             return;
         }
-
         Source input = load(options, options.packageId());
         if (options.flag("direct")) {
             printDirect(options, input);
@@ -39,7 +39,7 @@ public class Main {
         if (options.flag("graph")) {
             printGraph(graph);
         } else {
-            System.out.println("Граф построен.");
+            Visualization.show(graph, input.root(), options);
         }
     }
 
@@ -118,3 +118,4 @@ public class Main {
 
     private record Source(PackageNode root, Graph.Dependencies dependencies) { }
 }
+
