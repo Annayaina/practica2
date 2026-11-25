@@ -18,11 +18,15 @@ public class Main {
     static void run(Options options) throws Exception {
         if (options.flag("help")) {
             System.out.println("Main --package ID --repository PATH_OR_URL [--test] [--filter TEXT]");
-            System.out.println("[--show-config | --direct | --graph]");
+            System.out.println("[--show-config | --direct | --graph | --reverse]");
             return;
         }
         if (options.flag("show-config")) {
             options.print();
+            return;
+        }
+        if (options.flag("reverse")) {
+            reverse(options);
             return;
         }
 
@@ -37,6 +41,28 @@ public class Main {
         } else {
             System.out.println("Граф построен.");
         }
+    }
+
+    private static void reverse(Options options) throws Exception {
+        Predicate<PackageNode> include = included(options.filter());
+        Map<PackageNode, List<PackageNode>> graph;
+        if (options.test()) {
+            graph = TestRepository.read(Path.of(options.repository()));
+        } else {
+            String root = options.value("root", "");
+            Options.validateId("root", root, false);
+            Source source = load(options, root);
+            graph = Graph.build(source.root(), source.dependencies(), include);
+        }
+        if (graph.keySet().stream().noneMatch(node -> node.id().equalsIgnoreCase(options.packageId()))) {
+            throw new IllegalArgumentException("Пакет отсутствует в области поиска: " + options.packageId());
+        }
+        List<PackageNode> result = Graph.dependents(graph, options.packageId(), include);
+        System.out.println("Обратные зависимости " + options.packageId());
+        if (result.isEmpty()) {
+            System.out.println("Зависимые пакеты отсутствуют.");
+        }
+        result.forEach(node -> System.out.println(node.label()));
     }
 
     private static Source load(Options options, String packageId) throws Exception {
