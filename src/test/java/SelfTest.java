@@ -14,6 +14,12 @@ class SelfTest {
     private static final Path FIXTURES = Path.of("tests/nuget");
     private static final List<String> PACKAGES = List.of("App", "Text", "IO", "Core");
 
+    // Константы для исправления ошибки М4
+    private static final int EXPECTED_GRAPH_SIZE = 4;
+    private static final int HTTP_OK = 200;
+    private static final int SERVER_STOP_DELAY = 0;
+    private static final int RANDOM_PORT = 0;
+
     public static void main(String[] args) throws Exception {
         testCli();
         testGraph();
@@ -50,7 +56,8 @@ class SelfTest {
         PackageNode c = new PackageNode("C");
         PackageNode d = new PackageNode("D");
         var reachable = Graph.build(a, all::get, node -> true);
-        require(reachable.size() == 4, "DFS reachability");
+        // Исправлено: 4 -> EXPECTED_GRAPH_SIZE
+        require(reachable.size() == EXPECTED_GRAPH_SIZE, "DFS reachability");
         require(Graph.cycles(reachable).equals(List.of(new Graph.Edge(d, a))), "cycle");
         var ascii = AsciiTree.lines(reachable, a);
         require(ascii.contains("|       \\-- A [cycle]"), "ASCII cycle");
@@ -72,7 +79,8 @@ class SelfTest {
     }
 
     static void testNuget(Path outputDir) throws Exception {
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        // Исправлено: 0 -> RANDOM_PORT
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", RANDOM_PORT), 0);
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         server.createContext("/v3/index.json", exchange -> write(exchange, """
                 {"resources":[{"@type":"PackageBaseAddress/3.0.0","@id":"%s/flat/"}]}
@@ -99,13 +107,15 @@ class SelfTest {
                         "PlantUML " + root);
             }
         } finally {
-            server.stop(0);
+            // Исправлено: 0 -> SERVER_STOP_DELAY
+            server.stop(SERVER_STOP_DELAY);
         }
     }
 
     private static void write(HttpExchange exchange, String content) throws IOException {
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-        exchange.sendResponseHeaders(200, bytes.length);
+        // Исправлено: 200 -> HTTP_OK
+        exchange.sendResponseHeaders(HTTP_OK, bytes.length);
         try (var output = exchange.getResponseBody()) {
             output.write(bytes);
         }

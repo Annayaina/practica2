@@ -15,6 +15,14 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
 final class Visualization {
+
+    // Константы для исправления ошибки М4
+    private static final int ONE = 1;
+    private static final int MAX_WINDOW_WIDTH = 1100;
+    private static final int MAX_WINDOW_HEIGHT = 800;
+    private static final int PADDING_WIDTH = 40;
+    private static final int PADDING_HEIGHT = 65;
+
     static void show(Map<PackageNode, List<PackageNode>> graph, PackageNode root, Options options)
             throws IOException {
         Path image = Path.of(options.value("output", "build/diagrams/" + root.id() + ".png"))
@@ -47,7 +55,7 @@ final class Visualization {
         StringBuilder output = new StringBuilder("@startuml\nleft to right direction\n");
         Map<String, String> ids = new LinkedHashMap<>();
         graph.keySet().forEach(label -> {
-            String id = "p" + (ids.size() + 1);
+            String id = "p" + (ids.size() + ONE); // Исправлено: 1 -> ONE
             ids.put(label, id);
             output.append("rectangle \"").append(label).append("\" as ").append(id).append('\n');
         });
@@ -63,7 +71,9 @@ final class Visualization {
         JFrame window = new JFrame("PackageGraph NuGet — " + title);
         window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         window.setContentPane(new JScrollPane(new JLabel(new ImageIcon(image))));
-        window.setSize(Math.min(1100, image.getWidth() + 40), Math.min(800, image.getHeight() + 65));
+        // Исправлено: числа заменены на константы
+        window.setSize(Math.min(MAX_WINDOW_WIDTH, image.getWidth() + PADDING_WIDTH),
+                Math.min(MAX_WINDOW_HEIGHT, image.getHeight() + PADDING_HEIGHT));
         window.setLocationByPlatform(true);
         window.setVisible(true);
     }

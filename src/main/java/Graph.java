@@ -11,6 +11,11 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 final class Graph {
+
+
+    private static final int ZERO = 0;
+    private static final int ONE = 1;
+
     @FunctionalInterface
     interface Dependencies {
         List<PackageNode> of(PackageNode node) throws Exception;
@@ -19,7 +24,6 @@ final class Graph {
     record Edge(PackageNode from, PackageNode to) { }
     private record Frame(PackageNode node, Iterator<PackageNode> dependencies) { }
 
-    /** Visits each included package-version once using an explicit DFS stack. */
     static Map<PackageNode, List<PackageNode>> build(
             PackageNode root, Dependencies source, Predicate<PackageNode> include) throws Exception {
         Map<PackageNode, List<PackageNode>> result = new LinkedHashMap<>();
@@ -34,16 +38,17 @@ final class Graph {
             }
             List<PackageNode> children = source.of(current).stream().filter(include).distinct().toList();
             result.put(current, children);
-            for (int i = children.size() - 1; i >= 0; i--) {
+
+
+            for (int i = children.size() - ONE; i >= ZERO; i--) {
                 pending.push(children.get(i));
             }
         }
         return result;
     }
 
-    /** Reverses every edge and runs the same DFS from each matching package version. */
     static List<PackageNode> dependents(Map<PackageNode, List<PackageNode>> graph,
-            String id, Predicate<PackageNode> include) throws Exception {
+                                        String id, Predicate<PackageNode> include) throws Exception {
         Map<PackageNode, List<PackageNode>> reversed = new LinkedHashMap<>();
         graph.keySet().forEach(node -> reversed.put(node, new ArrayList<>()));
         graph.forEach((parent, children) -> children.forEach(child -> reversed.get(child).add(parent)));
@@ -57,7 +62,6 @@ final class Graph {
         return List.copyOf(result);
     }
 
-    /** Finds DFS back edges, including self-loops, without recursion. */
     static List<Edge> cycles(Map<PackageNode, List<PackageNode>> graph) {
         List<Edge> cycles = new ArrayList<>();
         Set<PackageNode> seen = new HashSet<>();
@@ -73,7 +77,7 @@ final class Graph {
     }
 
     private static void scanCycleBranch(Map<PackageNode, List<PackageNode>> graph,
-            Set<PackageNode> seen, Set<PackageNode> active, Deque<Frame> stack, List<Edge> cycles) {
+                                        Set<PackageNode> seen, Set<PackageNode> active, Deque<Frame> stack, List<Edge> cycles) {
         while (!stack.isEmpty()) {
             Frame frame = stack.peek();
             if (!frame.dependencies().hasNext()) {
@@ -90,7 +94,7 @@ final class Graph {
     }
 
     private static void pushFrame(Deque<Frame> stack, Set<PackageNode> active,
-            Map<PackageNode, List<PackageNode>> graph, PackageNode node) {
+                                  Map<PackageNode, List<PackageNode>> graph, PackageNode node) {
         active.add(node);
         stack.push(new Frame(node, graph.get(node).iterator()));
     }

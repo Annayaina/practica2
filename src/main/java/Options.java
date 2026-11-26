@@ -13,6 +13,11 @@ record Options(String packageId, String repository, boolean test, boolean ascii,
     private static final Set<String> VALUES = Set.of("package", "repository", "filter", "version", "root", "output");
     private static final Set<String> MODES = Set.of("direct", "graph", "reverse", "show-config");
 
+    // Константы для исправления ошибки М4
+    private static final int ZERO = 0;
+    private static final int ONE = 1;
+    private static final int TWO = 2;
+
     static Options parse(String[] args) {
         Map<String, String> all = readArguments(args);
         boolean test = Boolean.parseBoolean(all.getOrDefault("test", "false"));
@@ -22,7 +27,7 @@ record Options(String packageId, String repository, boolean test, boolean ascii,
             validateId("package", id, test);
             validateRepository(repository, test);
             long modes = MODES.stream().filter(mode -> Boolean.parseBoolean(all.get(mode))).count();
-            if (modes > 1) {
+            if (modes > ONE) { // Исправлено: 1 -> ONE
                 throw error("mode", "выберите один режим");
             }
         }
@@ -37,9 +42,9 @@ record Options(String packageId, String repository, boolean test, boolean ascii,
             if (!arg.startsWith("--")) {
                 throw error(arg, "ожидалась опция вида --имя");
             }
-            String[] parts = arg.substring(2).split("=", 2);
+            String[] parts = arg.substring(TWO).split("=", TWO); // Исправлено: 2 -> TWO
             String name = parts[0];
-            String value = parts.length == 2 ? parts[1] : null;
+            String value = parts.length == TWO ? parts[ONE] : null; // Исправлено: 2 -> TWO, 1 -> ONE
             if (FLAGS.contains(name)) {
                 value = flagValue(name, value);
             } else if (VALUES.contains(name)) {

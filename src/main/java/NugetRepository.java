@@ -17,6 +17,7 @@ final class NugetRepository {
     private static final Pattern VERSIONS = Pattern.compile("\"versions\"\\s*:\\s*\\[((?:" + STRING + "|[\\s,])*)]");
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
     private static final int HTTP_OK = 200;
+    private static final int VERSIONS_ARE_EQUAL = 0;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -90,7 +91,7 @@ final class NugetRepository {
         String key = id + "/" + folder;
         if (!manifests.containsKey(key)) {
             Nuspec.Manifest manifest = Nuspec.parse(get(base.resolve(key + "/" + id + ".nuspec")));
-            if (!manifest.id().equalsIgnoreCase(name) || manifest.version().compareTo(version) != 0) {
+            if (!manifest.id().equalsIgnoreCase(name) || manifest.version().compareTo(version) != VERSIONS_ARE_EQUAL) {
                 throw new IOException("Сервер вернул манифест другого пакета: " + key);
             }
             manifests.put(key, manifest);

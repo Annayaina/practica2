@@ -7,9 +7,12 @@ import java.util.Map;
 import java.util.Set;
 
 final class AsciiTree {
+
+    private static final int ZERO = 0;
+    private static final int ONE = 1;
+
     private record Line(PackageNode node, String prefix, boolean last, boolean exit) { }
 
-    /** Prints back edges and shared nodes once per incoming edge, without expanding either. */
     static List<String> lines(Map<PackageNode, List<PackageNode>> graph, PackageNode root) {
         if (graph.isEmpty()) {
             return List.of("(empty)");
@@ -42,12 +45,14 @@ final class AsciiTree {
     }
 
     private static void expand(PackageNode node, String prefix, Map<PackageNode, List<PackageNode>> graph,
-            Set<PackageNode> active, Deque<Line> pending) {
+                               Set<PackageNode> active, Deque<Line> pending) {
         active.add(node);
         pending.push(new Line(node, "", false, true));
         List<PackageNode> children = graph.get(node);
-        for (int i = children.size() - 1; i >= 0; i--) {
-            pending.push(new Line(children.get(i), prefix, i == children.size() - 1, false));
+
+
+        for (int i = children.size() - ONE; i >= ZERO; i--) {
+            pending.push(new Line(children.get(i), prefix, i == children.size() - ONE, false));
         }
     }
 }

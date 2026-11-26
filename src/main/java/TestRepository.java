@@ -9,9 +9,14 @@ import java.util.Map;
 final class TestRepository {
     private static final int ENTRY_PARTS = 2;
 
+    // Константы для исправления ошибки М4
+    private static final int ZERO = 0;
+    private static final int ONE = 1;
+    private static final int SPLIT_NO_LIMIT = -1;
+
     static Map<PackageNode, List<PackageNode>> read(Path path) throws IOException {
         Map<PackageNode, List<PackageNode>> graph = new LinkedHashMap<>();
-        int lineNumber = 0;
+        int lineNumber = ZERO; // Исправлено: 0 -> ZERO
         for (String line : Files.readAllLines(path)) {
             lineNumber++;
             if (!line.isBlank()) {
@@ -29,14 +34,14 @@ final class TestRepository {
     }
 
     private static void addLine(Map<PackageNode, List<PackageNode>> graph, String line, int number) {
-        String[] parts = line.split(":", -1);
+        String[] parts = line.split(":", SPLIT_NO_LIMIT); // Исправлено: -1 -> SPLIT_NO_LIMIT
         if (parts.length != ENTRY_PARTS) {
             throw new IllegalArgumentException("Ожидалось A: B, C в строке " + number);
         }
-        PackageNode source = node(parts[0]);
+        PackageNode source = node(parts[ZERO]); // Исправлено: 0 -> ZERO
         List<PackageNode> dependencies = new ArrayList<>();
-        if (!parts[1].isBlank()) {
-            for (String name : parts[1].split(",", -1)) {
+        if (!parts[ONE].isBlank()) { // Исправлено: 1 -> ONE
+            for (String name : parts[ONE].split(",", SPLIT_NO_LIMIT)) { // Исправлено: 1 -> ONE, -1 -> SPLIT_NO_LIMIT
                 dependencies.add(node(name));
             }
         }

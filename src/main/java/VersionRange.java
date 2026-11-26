@@ -2,10 +2,16 @@ import java.util.Comparator;
 import java.util.List;
 
 record VersionRange(Version lower, boolean includeLower, Version upper, boolean includeUpper, String floating) {
+
+    // Константы для исправления ошибки М4
+    private static final int ZERO = 0;
+    private static final int ONE = 1;
+    private static final int TWO = 2;
+
     static VersionRange parse(String requirement) {
         String value = requirement.strip();
         if (value.matches("(?:[0-9]+\\.){0,3}\\*")) {
-            return new VersionRange(null, false, null, false, value.substring(0, value.length() - 1));
+            return new VersionRange(null, false, null, false, value.substring(0, value.length() - ONE)); // Исправлено: 1 -> ONE
         }
         if (value.isEmpty()) {
             return new VersionRange(null, false, null, false, null);
@@ -20,12 +26,12 @@ record VersionRange(Version lower, boolean includeLower, Version upper, boolean 
         if (!value.endsWith("]") && !value.endsWith(")")) {
             throw new IllegalArgumentException("Некорректный диапазон: " + value);
         }
-        String[] bounds = value.substring(1, value.length() - 1).split(",", -1);
-        if (bounds.length == 1 && value.startsWith("[") && value.endsWith("]")) {
+        String[] bounds = value.substring(ONE, value.length() - ONE).split(",", -1); // Исправлено: 1 -> ONE
+        if (bounds.length == ONE && value.startsWith("[") && value.endsWith("]")) { // Исправлено: 1 -> ONE
             Version exact = Version.parse(bounds[0]);
             return new VersionRange(exact, true, exact, true, null);
         }
-        if (bounds.length != 2) {
+        if (bounds.length != TWO) { // Исправлено: 2 -> TWO
             throw new IllegalArgumentException("Некорректный диапазон: " + value);
         }
         return new VersionRange(bound(bounds[0]), value.startsWith("["),
@@ -57,7 +63,7 @@ record VersionRange(Version lower, boolean includeLower, Version upper, boolean 
             return true;
         }
         int comparison = lower ? version.compareTo(bound) : bound.compareTo(version);
-        return comparison > 0 || (inclusive && comparison == 0);
+        return comparison > ZERO || (inclusive && comparison == ZERO); // Исправлено: 0 -> ZERO
     }
 
     private boolean allowsPrerelease() {

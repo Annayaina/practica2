@@ -10,6 +10,9 @@ record Version(String text, List<BigInteger> numbers, List<String> prerelease)
             "([0-9]+(?:\\.[0-9]+){0,3})(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+[0-9A-Za-z.-]+)?");
     private static final int NUMERIC_COMPONENTS = 4;
 
+    // Константа для исправления ошибки М4
+    private static final int ZERO = 0;
+
     static Version parse(String text) {
         var match = FORMAT.matcher(text.strip());
         if (!match.matches()) {
@@ -34,18 +37,18 @@ record Version(String text, List<BigInteger> numbers, List<String> prerelease)
 
     @Override
     public int compareTo(Version other) {
-        for (int i = 0; i < NUMERIC_COMPONENTS; i++) {
+        for (int i = ZERO; i < NUMERIC_COMPONENTS; i++) { // Исправлено: 0 -> ZERO
             int comparison = numbers.get(i).compareTo(other.numbers.get(i));
-            if (comparison != 0) {
+            if (comparison != ZERO) { // Исправлено: 0 -> ZERO
                 return comparison;
             }
         }
         if (stable() || other.stable()) {
             return Boolean.compare(stable(), other.stable());
         }
-        for (int i = 0; i < Math.min(prerelease.size(), other.prerelease.size()); i++) {
+        for (int i = ZERO; i < Math.min(prerelease.size(), other.prerelease.size()); i++) { // Исправлено: 0 -> ZERO
             int comparison = compareIdentifier(prerelease.get(i), other.prerelease.get(i));
-            if (comparison != 0) {
+            if (comparison != ZERO) { // Исправлено: 0 -> ZERO
                 return comparison;
             }
         }

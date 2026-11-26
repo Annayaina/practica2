@@ -12,6 +12,12 @@ import org.xml.sax.InputSource;
 final class Nuspec {
     private static final Pattern FRAMEWORK = Pattern.compile(
             "^(netstandard|netcoreapp|net)([0-9]+)\\.([0-9]+)$");
+
+    // Исправление ошибки М4: добавляем константы вместо чисел
+    private static final int NOT_FOUND = -1;
+    private static final int FOUND = 0;
+    private static final int MIN_SCORE = 0;
+
     private static final int NET_8 = 800;
     private static final int NET_5 = 500;
     private static final int CORE_3_1 = 301;
@@ -38,7 +44,8 @@ final class Nuspec {
     private static List<Dependency> selectDependencies(Element container) {
         List<Element> selected = children(container, "dependency");
         List<Element> groups = children(container, "group");
-        int best = -1;
+        int best = NOT_FOUND; // Заменили -1 на константу
+
         for (Element group : groups) {
             int score = compatibilityScore(group.getAttribute("targetFramework"));
             if (score > best) {
@@ -46,7 +53,8 @@ final class Nuspec {
                 best = score;
             }
         }
-        if (best < 0 && !groups.isEmpty() && selected.isEmpty()) {
+        // Заменили < 0 на < MIN_SCORE
+        if (best < MIN_SCORE && !groups.isEmpty() && selected.isEmpty()) {
             throw new IllegalArgumentException("В nuspec отсутствует группа зависимостей для .NET 8");
         }
         return selected.stream().map(Nuspec::dependency).toList();
@@ -62,26 +70,26 @@ final class Nuspec {
         String normalized = input.strip().toLowerCase(Locale.ROOT)
                 .replace(",version=v", "").replaceFirst("^\\.", "");
         if (normalized.isEmpty()) {
-            return 0;
+            return FOUND; // Заменили 0 на константу
         }
         var match = FRAMEWORK.matcher(normalized);
         if (!match.matches()) {
-            return -1;
+            return NOT_FOUND; // Заменили -1 на константу
         }
         int version = Integer.parseInt(match.group(2)) * 100 + Integer.parseInt(match.group(3));
         return switch (match.group(1)) {
-            case "net" -> version >= NET_5 && version <= NET_8 ? 3_000 + version : -1;
+            case "net" -> version >= NET_5 && version <= NET_8 ? 3_000 + version : NOT_FOUND;
             case "netcoreapp" -> coreScore(version);
-            case "netstandard" -> version <= STANDARD_2_1 ? 1_000 + version : -1;
-            default -> -1;
+            case "netstandard" -> version <= STANDARD_2_1 ? 1_000 + version : NOT_FOUND;
+            default -> NOT_FOUND; // Заменили -1 на константу
         };
     }
 
     private static int coreScore(int version) {
         if (version >= NET_5) {
-            return version <= NET_8 ? 3_000 + version : -1;
+            return version <= NET_8 ? 3_000 + version : NOT_FOUND;
         }
-        return version <= CORE_3_1 ? 2_000 + version : -1;
+        return version <= CORE_3_1 ? 2_000 + version : NOT_FOUND;
     }
 
     private static Element needed(Element parent, String name) {
